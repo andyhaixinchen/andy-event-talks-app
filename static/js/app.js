@@ -16,6 +16,9 @@ const tweetModal = document.getElementById("tweet-modal");
 const tweetText = document.getElementById("tweet-text");
 const charCount = document.getElementById("char-count");
 
+// Store fetched entries for export
+let currentEntries = [];
+
 // ============================================
 // Fetch & Render
 // ============================================
@@ -38,6 +41,7 @@ async function fetchReleases() {
 }
 
 function renderReleases(entries) {
+    currentEntries = entries;
     releasesContainer.innerHTML = "";
 
     entries.forEach((entry, index) => {
@@ -74,12 +78,21 @@ function createCard(entry, index) {
             <a href="${escapeHtml(entry.link)}" target="_blank" rel="noopener noreferrer" class="btn-read-more">
                 Read more →
             </a>
-            <button class="btn-tweet-card" onclick='openTweetModal(${JSON.stringify(entry.title).replace(/'/g, "&#39;")}, ${JSON.stringify(entry.link).replace(/'/g, "&#39;")})'>
-                <svg viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-                </svg>
-                Post
-            </button>
+            <div class="card-actions-right">
+                <button class="btn-copy-card" onclick='copyToClipboard(this, ${JSON.stringify(entry.title).replace(/'/g, "&#39;")}, ${JSON.stringify(entry.link).replace(/'/g, "&#39;")})'>
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                        <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+                    </svg>
+                    <span>Copy</span>
+                </button>
+                <button class="btn-tweet-card" onclick='openTweetModal(${JSON.stringify(entry.title).replace(/'/g, "&#39;")}, ${JSON.stringify(entry.link).replace(/'/g, "&#39;")})'>
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                    </svg>
+                    Post
+                </button>
+            </div>
         </div>
     `;
 
@@ -143,6 +156,64 @@ function updateCharCount() {
     } else if (remaining <= 40) {
         charCount.classList.add("warning");
     }
+}
+
+// ============================================
+// Copy to Clipboard
+// ============================================
+
+async function copyToClipboard(btnElement, title, link) {
+    const text = `${title}\n${link}`;
+
+    try {
+        await navigator.clipboard.writeText(text);
+
+        // Visual feedback
+        const label = btnElement.querySelector("span");
+        const originalText = label.textContent;
+        label.textContent = "Copied!";
+        btnElement.classList.add("copied");
+
+        setTimeout(() => {
+            label.textContent = originalText;
+            btnElement.classList.remove("copied");
+        }, 1500);
+    } catch (err) {
+        console.error("Copy failed:", err);
+    }
+}
+
+// ============================================
+// Export to CSV
+// ============================================
+
+function exportToCSV() {
+    if (!currentEntries.length) return;
+
+    const headers = ["Title", "Date", "Link", "Content"];
+    const rows = currentEntries.map((entry) => [
+        csvEscape(entry.title),
+        csvEscape(entry.updated),
+        csvEscape(entry.link),
+        csvEscape(stripHtml(entry.content)),
+    ]);
+
+    let csv = headers.join(",") + "\n";
+    csv += rows.map((row) => row.join(",")).join("\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `bigquery_release_notes_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function csvEscape(value) {
+    if (value == null) return '""';
+    const str = String(value).replace(/"/g, '""');
+    return `"${str}"`;
 }
 
 // ============================================
