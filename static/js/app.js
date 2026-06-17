@@ -19,6 +19,27 @@ const charCount = document.getElementById("char-count");
 // Store fetched entries for export
 let currentEntries = [];
 
+// Theme toggle
+const themeSwitch = document.getElementById("theme-switch");
+
+function initTheme() {
+    const saved = localStorage.getItem("theme");
+    if (saved === "light") {
+        document.documentElement.setAttribute("data-theme", "light");
+        themeSwitch.checked = true;
+    }
+}
+
+function toggleTheme() {
+    const isLight = themeSwitch.checked;
+    const theme = isLight ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("theme", theme);
+}
+
+themeSwitch.addEventListener("change", toggleTheme);
+initTheme();
+
 // ============================================
 // Fetch & Render
 // ============================================
